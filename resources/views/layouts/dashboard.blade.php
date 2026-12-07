@@ -339,11 +339,17 @@
             <h5>@yield('page_title', 'Dashboard')</h5>
         </div>
         <div class="user-info">
-            <div class="user-detail d-none d-md-block text-end">
-                <div class="name">{{ auth()->user()->name }}</div>
-                <div class="role">{{ auth()->user()->role }}</div>
-            </div>
-            <div class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
+            <button type="button" class="btn btn-link p-0 text-decoration-none text-reset d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#accountProfileModal" title="Edit profil akun">
+                <div class="user-detail d-none d-md-block text-end">
+                    <div class="name">{{ auth()->user()->name }}</div>
+                    <div class="role">{{ auth()->user()->role }}</div>
+                </div>
+                @if(auth()->user()->profile_photo_path)
+                    <img src="{{ asset('storage/' . auth()->user()->profile_photo_path) }}" class="avatar" style="object-fit: cover;" alt="Foto profil {{ auth()->user()->name }}">
+                @else
+                    <div class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</div>
+                @endif
+            </button>
             <form action="{{ route('logout') }}" method="POST" class="m-0" id="logoutForm">
                 @csrf
                 <button type="button" class="btn btn-sm btn-outline-danger" onclick="confirmLogout()" title="Logout">
@@ -370,6 +376,8 @@
         @yield('content')
     </div>
 </div>
+
+@include('components.account-profile-modal')
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>

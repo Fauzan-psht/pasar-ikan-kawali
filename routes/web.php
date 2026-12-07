@@ -17,6 +17,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Kasir\PelangganController as KasirPelangganController;
 use App\Http\Controllers\Kasir\PosController;
 use App\Http\Controllers\Kasir\TransaksiController as KasirTransaksiController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Public\CartController;
 use App\Http\Controllers\Public\CheckoutController;
 use App\Http\Controllers\Public\HomeController;
@@ -55,6 +56,8 @@ require __DIR__.'/auth.php';
 
 // ===== DASHBOARD (AUTH & ROLE) =====
 Route::middleware(['auth'])->group(function () {
+
+    Route::put('/akun/profil', [ProfileController::class, 'updateDashboard'])->name('account.update');
 
     // Dashboard redirector (Admin & Kasir)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');

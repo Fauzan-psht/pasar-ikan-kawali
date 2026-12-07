@@ -55,7 +55,12 @@
                 <div class="mb-3">
                     <label class="form-label fw-semibold">Status Pesanan</label>
                     <select name="status" class="form-select">
-                        <option value="pending_payment" {{ $pesanan->status == 'pending_payment' ? 'selected' : '' }}>Menunggu Pembayaran</option>
+                        @if($pesanan->status !== 'pending_whatsapp')
+                            <option value="pending_payment" {{ $pesanan->status == 'pending_payment' ? 'selected' : '' }}>Menunggu Pembayaran</option>
+                        @endif
+                        @if($pesanan->status === 'pending_whatsapp')
+                            <option value="pending_whatsapp" selected>Menunggu Konfirmasi WhatsApp</option>
+                        @endif
                         <option value="confirmed" {{ $pesanan->status == 'confirmed' ? 'selected' : '' }}>Dikonfirmasi</option>
                         <option value="processing" {{ $pesanan->status == 'processing' ? 'selected' : '' }}>Sedang Disiapkan</option>
                         <option value="ready" {{ $pesanan->status == 'ready' ? 'selected' : '' }}>Siap Diambil / Dikirim</option>

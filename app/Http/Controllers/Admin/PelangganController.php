@@ -9,10 +9,17 @@ class PelangganController extends Controller
 {
     public function index()
     {
-        // Menampilkan pelanggan beserta jumlah transaksi dan pesanan mereka
-        $pelanggans = Pelanggan::withCount(['transaksis', 'pesanans'])
+        $pelanggans = Pelanggan::with([
+            'transaksis' => fn ($query) => $query->latest()->limit(10)->with('details.produk'),
+            'pesanans' => fn ($query) => $query->latest()->limit(10)->with('details.produk'),
+        ])
+            ->withCount(['transaksis', 'pesanans'])
+            ->withSum([
+                'transaksis as total_belanja_pos' => fn ($query) => $query->where('status', 'paid'),
+            ], 'total')
+            ->withSum('pesanans as total_order_online', 'total')
             ->latest()
-            ->paginate(15);
+            ->get();
 
         return view('admin.pelanggan.index', compact('pelanggans'));
     }

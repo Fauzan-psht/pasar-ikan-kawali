@@ -1,0 +1,39 @@
+Temporary fish catalog photographs
+
+The following original photographs are bundled here as temporary catalog photos.
+They were resized and recompressed as JPEGs; no intentional color edits were made.
+
+gurame.jpg
+  "Osphronemus goramy 2008 G1.jpg" by George Chernilevsky
+  Source: https://commons.wikimedia.org/wiki/File:Osphronemus_goramy_2008_G1.jpg
+  License: Public domain
+
+mujair.jpg
+  "Oreochromis mossambicus by NPS.jpg" by the U.S. National Park Service
+  Source: https://commons.wikimedia.org/wiki/File:Oreochromis_mossambicus_by_NPS.jpg
+  License: Public domain (U.S. National Park Service work)
+  The National Park Service requests acknowledgement as the image source.
+
+nila.jpg
+  "Nile Tilapia (Oreochromis niloticus) - Carwash Cenote QR.jpg" by Bernard DUPONT
+  Source: https://commons.wikimedia.org/wiki/File:Nile_Tilapia_(Oreochromis_niloticus)_-_Carwash_Cenote_QR.jpg
+  License: Creative Commons Attribution-ShareAlike 2.0
+  License URL: https://creativecommons.org/licenses/by-sa/2.0/
+
+lele.jpg
+  "Clarias gariepinus, African sharptooth catfish.jpg" by Zahara5555
+  Source: https://commons.wikimedia.org/wiki/File:Clarias_gariepinus,_African_sharptooth_catfish.jpg
+  License: Creative Commons Attribution-ShareAlike 4.0
+  License URL: https://creativecommons.org/licenses/by-sa/4.0/
+
+mas.jpg
+  "Cyprinus carpio (Carpe commune) - 426.jpg" by William Crochot (Medium69)
+  Source: https://commons.wikimedia.org/wiki/File:Cyprinus_carpio_(Carpe_commune)_-_426.jpg
+  License: Creative Commons Attribution-ShareAlike 4.0
+  License URL: https://creativecommons.org/licenses/by-sa/4.0/
+
+patin.jpg
+  "Iridescent Shark Catfish.jpg" by Lerdsuwa
+  Source: https://commons.wikimedia.org/wiki/File:Iridescent_Shark_Catfish.jpg
+  License: Creative Commons Attribution-ShareAlike 3.0
+  License URL: https://creativecommons.org/licenses/by-sa/3.0/

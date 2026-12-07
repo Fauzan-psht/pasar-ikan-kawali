@@ -7,10 +7,38 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
 {
+    /**
+     * Update the currently logged-in admin or cashier from the dashboard modal.
+     */
+    public function updateDashboard(Request $request): RedirectResponse
+    {
+        $validated = $request->validateWithBag('accountProfile', [
+            'name' => ['required', 'string', 'max:255'],
+            'profile_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $user = $request->user();
+        $user->name = $validated['name'];
+
+        if ($request->hasFile('profile_photo')) {
+            $oldPhoto = $user->profile_photo_path;
+            $user->profile_photo_path = $request->file('profile_photo')->store('profile-photos', 'public');
+
+            if ($oldPhoto) {
+                Storage::disk('public')->delete($oldPhoto);
+            }
+        }
+
+        $user->save();
+
+        return back()->with('success', 'Profil akun berhasil diperbarui.');
+    }
+
     /**
      * Display the user's profile form.
      */

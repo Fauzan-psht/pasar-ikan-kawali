@@ -65,13 +65,29 @@
             <div class="col-lg-4">
                 <div class="panel p-4 bg-white rounded shadow-sm border">
                     <h5 class="fw-bold mb-3">Ringkasan Belanja</h5>
+                    
                     <div class="d-flex justify-content-between mb-3">
                         <span class="text-muted">Total Harga</span>
                         <span class="fw-bold fs-5 text-primary">Rp {{ number_format($total, 0, ',', '.') }}</span>
                     </div>
-                    <a href="{{ route('public.checkout') }}" class="btn btn-hero-primary w-100 py-2">
-                        Lanjut ke Checkout
-                    </a>
+
+                    {{-- INPUT NAMA PEMBELI --}}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nama Anda <span class="text-danger">*</span></label>
+                        <input type="text" id="namaPembeli" class="form-control" placeholder="Masukkan nama agar tidak tertukar" required>
+                    </div>
+
+                    {{-- INPUT ALAMAT --}}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Alamat / Catatan Tambahan <span class="text-danger">*</span></label>
+                        <textarea id="alamatPembeli" class="form-control" rows="2" placeholder="Contoh: Diambil sendiri di pasar / Kirim ke Jl. Raya No 1" required></textarea>
+                    </div>
+
+                    <!-- TOMBOL DENGAN ID (TANPA ONCLICK) -->
+                    <button type="button" id="btnCheckoutWA" class="btn btn-success w-100 py-2 fw-bold">
+                        <i class="bi bi-whatsapp me-2"></i> Checkout via WhatsApp
+                    </button>
+                    
                     <a href="{{ route('public.katalog') }}" class="btn btn-outline-secondary w-100 py-2 mt-2">Lanjut Belanja</a>
                 </div>
             </div>
@@ -83,6 +99,17 @@
             <p class="text-muted mb-4">Yuk, cari ikan segar untuk kebutuhan Anda!</p>
             <a href="{{ route('public.katalog') }}" class="btn btn-hero-primary">Lihat Katalog</a>
         </div>
+        @if($pendingWhatsappOrder)
+        <div class="panel p-4 bg-white rounded shadow-sm border mx-auto mt-3" style="max-width: 600px;">
+            <h5 class="fw-bold"><i class="bi bi-whatsapp text-success me-2"></i>Menunggu konfirmasi WhatsApp</h5>
+            <p class="mb-2">Pesanan <strong>{{ $pendingWhatsappOrder->nomor }}</strong> sudah dicadangkan dan stok dikurangi sementara.</p>
+            <p class="text-muted">Batas konfirmasi: {{ $pendingWhatsappOrder->whatsapp_expires_at->format('d/m/Y H:i') }}. Jika belum dikonfirmasi dalam 15 menit, pesanan dibatalkan dan stok dikembalikan otomatis.</p>
+            <div id="whatsapp-order-error" class="alert alert-danger d-none" role="alert" aria-live="polite"></div>
+            <button type="button" id="confirmWhatsappOrder" class="btn btn-success w-100">
+                Saya sudah mengirim pesanan ke WhatsApp
+            </button>
+        </div>
+        @endif
         @endif
     </div>
 </section>
@@ -120,57 +147,187 @@
 
 @push('scripts')
 <script>
-    document.querySelectorAll('.update-cart').forEach(input => {
-        input.addEventListener('change', function() {
-            const inputElement = this;
-            const id = inputElement.getAttribute('data-id');
-            const qty = inputElement.value;
-            const errorElement = document.getElementById('cart-update-error');
-
-            fetch('{{ route("public.cart.update") }}', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                },
-                body: JSON.stringify({ id: id, qty: qty })
-            }).then(async response => {
-                if (!response.ok) {
-                    const result = await response.json();
-                    const message = result.errors && result.errors.qty
-                        ? result.errors.qty[0]
-                        : (result.message || 'Jumlah keranjang tidak dapat diperbarui.');
-
-                    errorElement.textContent = message;
-                    errorElement.classList.remove('d-none');
-                    inputElement.value = inputElement.dataset.originalValue;
+    document.addEventListener("DOMContentLoaded", function() {
+        
+        // 1. LOGIKA TOMBOL CHECKOUT WA
+        const btnCheckout = document.getElementById('btnCheckoutWA');
+        if (btnCheckout) {
+            btnCheckout.addEventListener('click', async function() {
+                const nama = document.getElementById('namaPembeli').value.trim();
+                const alamat = document.getElementById('alamatPembeli').value.trim();
+                
+                if (!nama) {
+                    alert('Mohon isi Nama Anda terlebih dahulu!');
+                    return;
+                }
+                if (!alamat) {
+                    alert('Mohon isi Alamat atau Catatan Anda!');
                     return;
                 }
 
-                window.location.reload();
-            }).catch(() => {
-                errorElement.textContent = 'Jumlah keranjang gagal diperbarui. Periksa koneksi Anda dan coba lagi.';
-                errorElement.classList.remove('d-none');
-                inputElement.value = inputElement.dataset.originalValue;
-            });
-        });
-    });
+                const whatsappWindow = window.open('about:blank', '_blank');
+                if (!whatsappWindow) {
+                    alert('Izinkan pop-up untuk membuka WhatsApp, lalu coba lagi.');
+                    return;
+                }
 
-    document.querySelectorAll('.remove-from-cart').forEach(btn => {
-        btn.addEventListener('click', function() {
-            let id = this.getAttribute('data-id');
-            if(confirm('Hapus produk ini dari keranjang?')) {
-                fetch('{{ route("public.cart.remove") }}', {
+                btnCheckout.disabled = true;
+                btnCheckout.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Membuat pesanan...';
+
+                try {
+                    const response = await fetch('{{ route("public.cart.whatsapp.checkout") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({ nama, alamat })
+                    });
+                    const result = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        const validationMessage = result.errors
+                            ? Object.values(result.errors).flat()[0]
+                            : null;
+                        throw new Error(validationMessage || result.message || 'Checkout gagal diproses.');
+                    }
+
+                    whatsappWindow.opener = null;
+                    whatsappWindow.location.href = result.whatsapp_url;
+                    window.location.assign(result.cart_url);
+                } catch (error) {
+                    whatsappWindow.close();
+                    btnCheckout.disabled = false;
+                    btnCheckout.innerHTML = '<i class="bi bi-whatsapp me-2"></i> Checkout via WhatsApp';
+                    alert(error.message || 'Checkout tidak berhasil. Periksa koneksi, lalu muat ulang keranjang sebelum mencoba lagi.');
+                }
+            });
+        }
+
+        const confirmWhatsappOrder = document.getElementById('confirmWhatsappOrder');
+        if (confirmWhatsappOrder) {
+            confirmWhatsappOrder.addEventListener('click', async function() {
+                const errorElement = document.getElementById('whatsapp-order-error');
+                confirmWhatsappOrder.disabled = true;
+                confirmWhatsappOrder.innerHTML = '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Mengonfirmasi pesanan...';
+
+                try {
+                    const response = await fetch('{{ route("public.cart.whatsapp.confirm") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        }
+                    });
+                    const result = await response.json().catch(() => ({}));
+
+                    if (!response.ok) {
+                        throw new Error(result.message || 'Pesanan tidak dapat dikonfirmasi.');
+                    }
+
+                    window.location.assign(result.cart_url);
+                } catch (error) {
+                    errorElement.textContent = error.message || 'Konfirmasi gagal. Muat ulang halaman untuk melihat status pesanan.';
+                    errorElement.classList.remove('d-none');
+                    confirmWhatsappOrder.disabled = false;
+                    confirmWhatsappOrder.textContent = 'Saya sudah mengirim pesanan ke WhatsApp';
+                }
+            });
+        }
+
+        // 2. LOGIKA UPDATE QTY KERANJANG
+        document.querySelectorAll('.update-cart').forEach(input => {
+            input.addEventListener('change', function() {
+                const inputElement = this;
+                const id = inputElement.getAttribute('data-id');
+                const qty = inputElement.value;
+                const errorElement = document.getElementById('cart-update-error');
+
+                inputElement.disabled = true;
+                if (window.showLoading) window.showLoading('MEMPERBARUI KERANJANG...');
+
+                fetch('{{ route("public.cart.update") }}', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
-                    body: JSON.stringify({ id: id })
-                }).then(() => window.location.reload());
-            }
+                    body: JSON.stringify({ id: id, qty: qty })
+                }).then(async response => {
+                    if (!response.ok) {
+                        if (window.hideLoading) window.hideLoading();
+                        inputElement.disabled = false;
+                        const result = await response.json();
+                        const message = result.errors && result.errors.qty
+                            ? result.errors.qty[0]
+                            : (result.message || 'Jumlah keranjang tidak dapat diperbarui.');
+
+                        errorElement.textContent = message;
+                        errorElement.classList.remove('d-none');
+                        inputElement.value = inputElement.dataset.originalValue;
+                        return;
+                    }
+                    sessionStorage.setItem('center_success', 'Jumlah produk di keranjang berhasil diperbarui.');
+                    window.location.reload();
+                }).catch(() => {
+                    if (window.hideLoading) window.hideLoading();
+                    inputElement.disabled = false;
+                    errorElement.textContent = 'Jumlah keranjang gagal diperbarui.';
+                    errorElement.classList.remove('d-none');
+                    inputElement.value = inputElement.dataset.originalValue;
+                });
+            });
         });
+
+        // 3. LOGIKA HAPUS PRODUK
+        document.querySelectorAll('.remove-from-cart').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const button = this;
+                const id = button.getAttribute('data-id');
+
+                const runRemove = () => {
+                    button.disabled = true;
+                    if (window.showLoading) window.showLoading('MENGHAPUS PRODUK...');
+
+                    fetch('{{ route("public.cart.remove") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({ id: id })
+                    })
+                    .then(() => {
+                        sessionStorage.setItem('center_success', 'Produk berhasil dihapus dari keranjang.');
+                        window.location.reload();
+                    })
+                    .catch(() => {
+                        if (window.hideLoading) window.hideLoading();
+                        button.disabled = false;
+                    });
+                };
+
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        title: 'Hapus Produk?',
+                        text: 'Produk ini akan dihapus dari keranjang belanja Anda.',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#EF4444',
+                        cancelButtonColor: '#64748B',
+                        confirmButtonText: 'Ya, Hapus!',
+                        cancelButtonText: 'Batal'
+                    }).then((result) => {
+                        if (result.isConfirmed) runRemove();
+                    });
+                } else if (confirm('Hapus produk ini dari keranjang?')) {
+                    runRemove();
+                }
+            });
+        });
+
     });
 </script>
 @endpush

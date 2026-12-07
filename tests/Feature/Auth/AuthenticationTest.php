@@ -18,6 +18,19 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_authenticated_admin_can_open_login_page(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($admin)->get('/login');
+
+        $response->assertOk()
+            ->assertSee('Selamat datang');
+    }
+
     public function test_login_screen_uses_the_market_profile_branding(): void
     {
         $profil = ProfilPasar::current();
@@ -33,9 +46,12 @@ class AuthenticationTest extends TestCase
             ->assertSee(asset('storage/profil/logo-contoh.webp'));
     }
 
-    public function test_users_can_authenticate_using_the_login_screen(): void
+    public function test_kasir_can_authenticate_and_redirects_to_kasir_dashboard(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create([
+            'role' => 'kasir',
+            'is_active' => true,
+        ]);
 
         $response = $this->post('/login', [
             'email' => $user->email,
@@ -43,7 +59,60 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('kasir.dashboard'));
+    }
+
+    public function test_admin_login_redirects_to_admin_dashboard(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($admin);
+        $response->assertRedirect(route('admin.dashboard'));
+    }
+
+    public function test_kasir_login_redirects_to_kasir_dashboard(): void
+    {
+        $kasir = User::factory()->create([
+            'role' => 'kasir',
+            'is_active' => true,
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => $kasir->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($kasir);
+        $response->assertRedirect(route('kasir.dashboard'));
+    }
+
+    public function test_authenticated_admin_can_sign_in_as_kasir_and_switch_dashboard(): void
+    {
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+        $kasir = User::factory()->create([
+            'role' => 'kasir',
+            'is_active' => true,
+        ]);
+        $this->actingAs($admin);
+
+        $response = $this->post('/login', [
+            'email' => $kasir->email,
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($kasir);
+        $response->assertRedirect(route('kasir.dashboard'));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

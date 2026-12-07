@@ -17,4 +17,9 @@ class Supplier extends Model
     {
         return $this->hasMany(StokMasuk::class);
     }
+
+    public function stokMasukDetails()
+    {
+        return $this->hasManyThrough(DetailStokMasuk::class, StokMasuk::class);
+    }
 }

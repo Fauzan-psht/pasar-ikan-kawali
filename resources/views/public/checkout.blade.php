@@ -77,24 +77,25 @@
                         </div>
 
                         <h6 class="fw-bold mb-3">Metode Pembayaran</h6>
-                        
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="metode_bayar" id="tunai" value="tunai" checked>
-                            <label class="form-check-label" for="tunai">Bayar Tunai (di Pasar / Saat Terima)</label>
-                        </div>
-                        
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="radio" name="metode_bayar" id="transfer" value="transfer">
-                            <label class="form-check-label" for="transfer">Transfer Bank (Manual)</label>
-                        </div>
 
-                        <div class="form-check mb-4">
-                            <input class="form-check-input" type="radio" name="metode_bayar" id="qris" value="qris">
-                            <label class="form-check-label" for="qris">
-                                <strong>QRIS / E-Wallet (Otomatis)</strong> 
-                                <br><small class="text-success"><i class="bi bi-qr-code"></i> Scan & Bayar langsung dari HP</small>
-                            </label>
-                        </div>
+                        <label class="d-flex align-items-start gap-3 p-3 rounded border mb-2 payment-option" for="tunai" style="cursor:pointer;">
+                            <input class="form-check-input mt-1" type="radio" name="metode_bayar" id="tunai" value="tunai" checked>
+                            <div>
+                                <div class="fw-semibold">Bayar Tunai (di Pasar / Saat Terima)</div>
+                                <small class="text-muted">Bayar langsung saat mengambil atau menerima pesanan.</small>
+                            </div>
+                        </label>
+
+                        <label class="d-flex align-items-start gap-3 p-3 rounded border mb-4 payment-option" for="qris" style="cursor:pointer;">
+                            <input class="form-check-input mt-1" type="radio" name="metode_bayar" id="qris" value="qris">
+                            <div class="w-100">
+                                <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                                    <span class="fw-bold"><i class="bi bi-qr-code-scan me-1 text-primary"></i> QRIS / Payment Gateway</span>
+                                    <span class="badge bg-info text-dark">Batas 60 Detik</span>
+                                </div>
+                                <small class="text-success d-block mt-1"><i class="bi bi-shield-check me-1"></i> Scan QRIS Pasar Ikan Kawali (GoPay, OVO, DANA, ShopeePay, Mobile Banking)</small>
+                            </div>
+                        </label>
 
                         <button type="submit" class="btn btn-hero-primary w-100 py-3 fs-5">
                             <i class="bi bi-check-circle me-2"></i> Buat Pesanan

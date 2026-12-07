@@ -9,7 +9,7 @@ class ActivityLogController extends Controller
 {
     public function index()
     {
-        $logs = ActivityLog::with('user')->latest()->paginate(20);
+        $logs = ActivityLog::with('user')->latest()->get();
 
         return view('admin.log.index', compact('logs'));
     }

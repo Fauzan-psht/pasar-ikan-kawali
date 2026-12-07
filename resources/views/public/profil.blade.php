@@ -10,7 +10,7 @@
     </div>
 </div>
 
-<section class="py-5">
+<section class="public-page-content py-5">
     <div class="container py-4">
         @if($profil->deskripsi)
         <div class="card-modern p-4 mb-4">

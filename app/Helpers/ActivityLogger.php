@@ -13,8 +13,8 @@ class ActivityLogger
             'aksi' => $aksi,
             'model' => $model ? get_class($model) : null,
             'model_id' => $model ? $model->id : null,
-            'before' => $before ? json_encode($before) : null,
-            'after' => $after ? json_encode($after) : null,
+            'before' => $before ?: null,
+            'after' => $after ?: null,
             'ip' => request()->ip(),
         ]);
     }

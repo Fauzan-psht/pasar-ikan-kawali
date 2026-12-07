@@ -23,10 +23,6 @@ class CheckoutController extends Controller
             return redirect()->route('public.katalog')->with('error', 'Keranjang Anda masih kosong.');
         }
 
-        if ($error = $this->cartQuantityError($cart)) {
-            return redirect()->route('public.cart')->with('error', $error);
-        }
-
         return view('public.checkout', compact('cart'));
     }
 
@@ -37,16 +33,12 @@ class CheckoutController extends Controller
             'whatsapp' => 'required|string|max:20',
             'metode_pengambilan' => 'required|in:ambil,kirim',
             'alamat' => 'required_if:metode_pengambilan,kirim|nullable|string',
-            'metode_bayar' => 'required|in:tunai,transfer,qris', // Tambahan qris
+            'metode_bayar' => 'required|in:tunai,qris',
         ]);
 
         $cart = session()->get('cart', []);
         if (empty($cart)) {
             return redirect()->route('public.katalog')->with('error', 'Keranjang kosong.');
-        }
-
-        if ($error = $this->cartQuantityError($cart)) {
-            return redirect()->route('public.cart')->with('error', $error);
         }
 
         try {
@@ -56,30 +48,25 @@ class CheckoutController extends Controller
             $itemsToInsert = [];
 
             foreach ($cart as $id => $details) {
-                $produk = Produk::lockForUpdate()->find($id);
+                $produkId = $details['produk_id'] ?? $id;
+                $produk = Produk::lockForUpdate()->find($produkId);
                 $quantity = is_numeric($details['qty'] ?? null) ? (float) $details['qty'] : 0.0;
+                $satuan = $details['satuan'] ?? ($produk->satuan ?? 'kg');
 
-                if (! $produk) {
-                    throw new \Exception('Salah satu produk di keranjang sudah tidak tersedia.');
-                }
-
-                if (! $produk->acceptsOrderQuantity($quantity)) {
-                    throw new \Exception($this->orderQuantityErrorMessage($produk));
-                }
-
-                if ($produk->stok < $quantity) {
+                if (! $produk || $produk->stok < $quantity) {
                     throw new \Exception("Stok untuk {$details['nama']} tidak mencukupi.");
                 }
 
-                $subtotal = $produk->harga_jual * $quantity;
+                $hargaSatuan = $produk->hargaUntukSatuan($satuan);
+                $subtotal = $hargaSatuan * $quantity;
                 $total += $subtotal;
 
                 $itemsToInsert[] = [
                     'produk_id' => $produk->id,
                     'nama_snapshot' => $produk->nama,
                     'qty' => $quantity,
-                    'satuan_snapshot' => $produk->satuan,
-                    'harga_snapshot' => $produk->harga_jual,
+                    'satuan_snapshot' => $satuan,
+                    'harga_snapshot' => $hargaSatuan,
                     'subtotal' => $subtotal,
                 ];
 
@@ -91,10 +78,8 @@ class CheckoutController extends Controller
                 ['nama' => $request->nama, 'alamat' => $request->alamat]
             );
 
-            // Jika QRIS atau Transfer, status pending
-            $statusPesanan = in_array($request->metode_bayar, ['transfer', 'qris']) ? 'pending_payment' : 'confirmed';
+            $statusPesanan = $request->metode_bayar === 'qris' ? 'pending_payment' : 'confirmed';
 
-            // Buat Pesanan
             $pesanan = Pesanan::create([
                 'nomor' => Pesanan::generateNomor(),
                 'pelanggan_id' => $pelanggan->id,
@@ -124,40 +109,47 @@ class CheckoutController extends Controller
                 ]);
             }
 
-            // JIKA MEMILIH QRIS ATAU TRANSFER (GATEWAY)
-            if (in_array($request->metode_bayar, ['transfer', 'qris'])) {
-                // Konfigurasi Midtrans
-                Config::$serverKey = config('services.midtrans.server_key');
-                Config::$isProduction = config('services.midtrans.is_production');
-                Config::$isSanitized = true;
-                Config::$is3ds = true;
+            if ($request->metode_bayar === 'qris') {
+                $serverKey = trim((string) config('services.midtrans.server_key'));
+                $hasMidtransKey = $serverKey !== '' && ! preg_match('/x{4,}/i', $serverKey);
 
-                // Jika QRIS, kita set enabled_payments khusus qris
-                $enabledPayments = $request->metode_bayar === 'qris' ? ['other_qris'] : [];
+                $snapToken = null;
+                $provider = 'qris_gateway';
+                $providerRef = 'QRIS-'.$pesanan->nomor;
 
-                $params = [
-                    'transaction_details' => [
-                        'order_id' => $pesanan->nomor,
-                        'gross_amount' => (int) $total,
-                    ],
-                    'customer_details' => [
-                        'first_name' => $request->nama,
-                        'phone' => $request->whatsapp,
-                    ],
-                ];
+                if ($hasMidtransKey) {
+                    Config::$serverKey = $serverKey;
+                    Config::$isProduction = (bool) config('services.midtrans.is_production');
+                    Config::$isSanitized = true;
+                    Config::$is3ds = true;
 
-                if (!empty($enabledPayments)) {
-                    $params['enabled_payments'] = $enabledPayments;
+                    $params = [
+                        'transaction_details' => [
+                            'order_id' => $pesanan->nomor,
+                            'gross_amount' => (int) round($total),
+                        ],
+                        'customer_details' => [
+                            'first_name' => $request->nama,
+                            'phone' => $request->whatsapp,
+                        ],
+                        'enabled_payments' => ['other_qris'],
+                        'expiry' => [
+                            'start_time' => date('Y-m-d H:i:s O'),
+                            'unit' => 'minutes',
+                            'duration' => 1,
+                        ],
+                    ];
+
+                    $snapToken = Snap::getSnapToken($params);
+                    $provider = 'midtrans';
+                    $providerRef = $snapToken;
                 }
 
-                $snapToken = Snap::getSnapToken($params);
-
-                // Simpan Payment record
                 Payment::create([
                     'pesanan_id' => $pesanan->id,
-                    'provider' => 'midtrans',
-                    'provider_ref' => $snapToken,
-                    'metode' => $request->metode_bayar, // simpan qris / transfer
+                    'provider' => $provider,
+                    'provider_ref' => $providerRef,
+                    'metode' => 'qris',
                     'nominal' => $total,
                     'status' => 'pending',
                 ]);
@@ -165,15 +157,21 @@ class CheckoutController extends Controller
                 DB::commit();
                 session()->forget('cart');
 
-                // Kirim token ke halaman sukses untuk popup Snap
-                return redirect()->route('public.checkout.success', $pesanan->nomor)->with('snap_token', $snapToken);
+                $redirect = redirect()->route('public.checkout.success', $pesanan->nomor)
+                    ->with('success', 'Pesanan berhasil dibuat! Silakan selesaikan pembayaran QRIS dalam 60 detik.');
+
+                if ($snapToken) {
+                    $redirect->with('snap_token', $snapToken);
+                }
+
+                return $redirect;
             }
 
-            // Jika Tunai
             DB::commit();
             session()->forget('cart');
 
-            return redirect()->route('public.checkout.success', $pesanan->nomor);
+            return redirect()->route('public.checkout.success', $pesanan->nomor)
+                ->with('success', 'Pesanan berhasil dibuat! Silakan lakukan pembayaran tunai saat pengambilan atau pengiriman.');
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -184,9 +182,92 @@ class CheckoutController extends Controller
 
     public function success($nomor)
     {
-        $pesanan = Pesanan::where('nomor', $nomor)->firstOrFail();
+        $pesanan = Pesanan::with(['details', 'payments' => fn ($q) => $q->latest()])
+            ->where('nomor', $nomor)
+            ->firstOrFail();
 
-        return view('public.checkout_success', compact('pesanan'));
+        $payment = $pesanan->payments->first();
+        $expiresAtMs = $pesanan->created_at->copy()->addSeconds(60)->timestamp * 1000;
+
+        return view('public.checkout_success', compact('pesanan', 'payment', 'expiresAtMs'));
+    }
+
+    public function confirmQris($nomor)
+    {
+        DB::beginTransaction();
+        try {
+            $pesanan = Pesanan::lockForUpdate()->where('nomor', $nomor)->firstOrFail();
+            $payment = Payment::where('pesanan_id', $pesanan->id)->latest()->first();
+
+            if (in_array($pesanan->status, ['confirmed', 'processing', 'ready', 'completed'], true)) {
+                DB::commit();
+
+                return response()->json([
+                    'success' => true,
+                    'status' => $pesanan->status,
+                    'message' => 'Pembayaran QRIS sudah dikonfirmasi.',
+                ]);
+            }
+
+            $isExpired = $pesanan->status === 'expired'
+                || $pesanan->status === 'cancelled'
+                || now()->greaterThan($pesanan->created_at->copy()->addSeconds(60));
+
+            if ($isExpired) {
+                $this->expireOrderAndRestoreStock($pesanan, $payment);
+                DB::commit();
+
+                return response()->json([
+                    'success' => false,
+                    'status' => 'expired',
+                    'message' => 'Batas waktu pembayaran 60 detik telah habis.',
+                ], 422);
+            }
+
+            if ($payment) {
+                $payment->update([
+                    'status' => 'paid',
+                    'paid_at' => now(),
+                ]);
+            }
+
+            $pesanan->update(['status' => 'confirmed']);
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'status' => 'confirmed',
+                'message' => 'Pembayaran QRIS berhasil dikonfirmasi! Pesanan Anda sedang diproses.',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memverifikasi pembayaran: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function expire($nomor)
+    {
+        DB::beginTransaction();
+        try {
+            $pesanan = Pesanan::lockForUpdate()->where('nomor', $nomor)->firstOrFail();
+            $payment = Payment::where('pesanan_id', $pesanan->id)->latest()->first();
+
+            if ($pesanan->status === 'pending_payment') {
+                $this->expireOrderAndRestoreStock($pesanan, $payment);
+            }
+
+            DB::commit();
+
+            return response()->json(['status' => $pesanan->status]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return response()->json(['status' => 'error'], 500);
+        }
     }
 
     public function track(Request $request)
@@ -203,31 +284,31 @@ class CheckoutController extends Controller
         return view('public.track', compact('pesanan'));
     }
 
-    private function cartQuantityError(array $cart): ?string
+    // FUNGSI BARU: Untuk ngecek status via Javascript
+    public function checkStatus($nomor)
     {
-        foreach ($cart as $id => $details) {
-            $produk = Produk::find($id);
-
-            if (! $produk) {
-                return 'Salah satu produk di keranjang sudah tidak tersedia. Hapus produk tersebut sebelum melanjutkan.';
-            }
-
-            $quantity = is_array($details) && is_numeric($details['qty'] ?? null)
-                ? (float) $details['qty']
-                : 0.0;
-
-            if (! $produk->acceptsOrderQuantity($quantity)) {
-                return $this->orderQuantityErrorMessage($produk);
-            }
+        $pesanan = Pesanan::where('nomor', $nomor)->first();
+        if ($pesanan) {
+            return response()->json(['status' => $pesanan->status]);
         }
 
-        return null;
+        return response()->json(['status' => 'not_found'], 404);
     }
 
-    private function orderQuantityErrorMessage(Produk $produk): string
+    private function expireOrderAndRestoreStock(Pesanan $pesanan, ?Payment $payment): void
     {
-        return $produk->satuan === 'kg'
-            ? "Jumlah minimum pembelian {$produk->nama} adalah 0,5 kg."
-            : "Jumlah {$produk->nama} harus berupa bilangan bulat minimal 1 ekor.";
+        if ($payment && $payment->status === 'pending') {
+            $payment->update(['status' => 'failed']);
+        }
+
+        if ($pesanan->status === 'pending_payment') {
+            $pesanan->update(['status' => 'expired']);
+
+            foreach ($pesanan->details as $detail) {
+                if ($detail->produk_id) {
+                    Produk::where('id', $detail->produk_id)->increment('stok', $detail->qty);
+                }
+            }
+        }
     }
 }

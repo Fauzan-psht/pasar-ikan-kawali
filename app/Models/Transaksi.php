@@ -12,6 +12,8 @@ class Transaksi extends Model
     protected $fillable = [
         'nomor', 'user_id', 'pelanggan_id', 'pesanan_id', 'kanal',
         'total', 'bayar', 'kembalian', 'status',
+        'catatan',
+        'payment_method', 'payment_status',
         'void_reason', 'void_at', 'void_by',
     ];
 
@@ -51,6 +53,6 @@ class Transaksi extends Model
 
     public static function generateNomor(): string
     {
-        return 'TRX-' . now()->format('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        return 'TRX-'.now()->format('YmdHis').'-'.strtoupper(bin2hex(random_bytes(2)));
     }
 }

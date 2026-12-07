@@ -32,11 +32,12 @@ class ProfilPasarController extends Controller
             'whatsapp' => ['nullable', 'regex:/^[0-9]{1,13}$/'],
             'email' => 'nullable|email|max:255',
             'jam_buka' => 'nullable|string|max:255',
+            'footer_struk' => 'nullable|string|max:1000',
             'maps_url' => 'nullable|url',
             'maps_embed' => 'nullable|string',
             'facebook' => 'nullable|url',
             'instagram' => 'nullable|url',
-            'youtube' => 'nullable|url',
+            'tiktok' => 'nullable|url',
             'logo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:3072',
         ], [

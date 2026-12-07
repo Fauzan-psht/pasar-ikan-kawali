@@ -11,6 +11,7 @@ class KategoriController extends Controller
     public function index()
     {
         $kategoris = Kategori::orderBy('tipe')->orderBy('nama')->get();
+
         return view('admin.kategori.index', compact('kategoris'));
     }
 
@@ -21,7 +22,12 @@ class KategoriController extends Controller
             'tipe' => 'required|in:konsumsi,benih',
             'deskripsi' => 'nullable|string',
             'status' => 'boolean',
+        ], [
+            'nama.required' => 'Nama kategori wajib diisi.',
+            'tipe.required' => 'Tipe kategori wajib dipilih.',
         ]);
+
+        $validated['status'] = $request->has('status') ? $request->boolean('status') : true;
 
         Kategori::create($validated);
 
@@ -35,7 +41,12 @@ class KategoriController extends Controller
             'tipe' => 'required|in:konsumsi,benih',
             'deskripsi' => 'nullable|string',
             'status' => 'boolean',
+        ], [
+            'nama.required' => 'Nama kategori wajib diisi.',
+            'tipe.required' => 'Tipe kategori wajib dipilih.',
         ]);
+
+        $validated['status'] = $request->has('status') ? 1 : 0;
 
         $kategori->update($validated);
 
@@ -48,6 +59,7 @@ class KategoriController extends Controller
             return back()->with('error', 'Kategori tidak bisa dihapus karena masih memiliki produk.');
         }
         $kategori->delete();
+
         return back()->with('success', 'Kategori berhasil dihapus!');
     }
 }

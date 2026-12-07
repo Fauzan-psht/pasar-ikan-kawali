@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Kategori;
+use App\Models\Pesanan;
 use App\Models\Produk;
+use App\Models\ProfilPasar;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -22,8 +24,8 @@ class PublicCartControllerTest extends TestCase
             ]);
 
         $response->assertRedirect(route('public.cart'))
-            ->assertSessionHas("cart.{$produk->id}.qty", 0.5)
-            ->assertSessionHas("cart.{$produk->id}.satuan", 'kg');
+            ->assertSessionHas("cart.{$produk->id}_kg.qty", 0.5)
+            ->assertSessionHas("cart.{$produk->id}_kg.satuan", 'kg');
     }
 
     public function test_kilogram_product_detail_uses_half_a_kilogram_as_the_minimum(): void
@@ -74,7 +76,8 @@ class PublicCartControllerTest extends TestCase
         $produk = $this->createProduct('benih', 'kg');
         $this->withSession([
             'cart' => [
-                $produk->id => [
+                $produk->id.'_kg' => [
+                    'produk_id' => $produk->id,
                     'nama' => $produk->nama,
                     'qty' => 1.0,
                     'harga' => $produk->harga_jual,
@@ -85,7 +88,7 @@ class PublicCartControllerTest extends TestCase
         ]);
 
         $response = $this->postJson(route('public.cart.update'), [
-            'id' => $produk->id,
+            'id' => $produk->id.'_kg',
             'qty' => '0.4',
         ]);
 
@@ -93,61 +96,61 @@ class PublicCartControllerTest extends TestCase
             ->assertJsonValidationErrors([
                 'qty' => 'Jumlah minimum pembelian adalah 0,5 kg.',
             ]);
-        $this->assertSame(1.0, (float) session("cart.{$produk->id}.qty"));
+        $this->assertSame(1.0, (float) session("cart.{$produk->id}_kg.qty"));
     }
 
-    public function test_checkout_rejects_a_legacy_cart_quantity_below_the_minimum(): void
+    public function test_whatsapp_checkout_rejects_a_cart_quantity_below_the_minimum(): void
     {
+        ProfilPasar::current()->update(['whatsapp' => '081234567890']);
         $produk = $this->createProduct('benih', 'kg');
 
-        $response = $this->from(route('public.checkout'))
-            ->withSession([
-                'cart' => [
-                    $produk->id => [
-                        'nama' => $produk->nama,
-                        'qty' => 0.4,
-                        'harga' => $produk->harga_jual,
-                        'satuan' => $produk->satuan,
-                        'foto' => null,
-                    ],
+        $response = $this->withSession([
+            'cart' => [
+                $produk->id => [
+                    'produk_id' => $produk->id,
+                    'nama' => $produk->nama,
+                    'qty' => 0.4,
+                    'harga' => $produk->harga_jual,
+                    'satuan' => $produk->satuan,
+                    'foto' => null,
                 ],
-            ])->post(route('public.checkout.process'), [
-                'nama' => 'Pembeli',
-                'whatsapp' => '08123456789',
-                'metode_pengambilan' => 'ambil',
-                'metode_bayar' => 'tunai',
-            ]);
+            ],
+        ])->postJson(route('public.cart.whatsapp.checkout'), [
+            'nama' => 'Pembeli',
+            'alamat' => 'Sukaratu',
+        ]);
 
-        $response->assertRedirect(route('public.cart'))
-            ->assertSessionHas('error', 'Jumlah minimum pembelian Produk Test adalah 0,5 kg.');
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['cart' => 'Data jumlah produk tidak valid.'])
+            ->assertSessionHas('cart');
         $this->assertSame('10.00', $produk->fresh()->stok);
         $this->assertDatabaseCount('pesanans', 0);
     }
 
-    public function test_checkout_rejects_a_legacy_cart_with_fractional_piece_quantity(): void
+    public function test_whatsapp_checkout_rejects_a_cart_with_fractional_piece_quantity(): void
     {
+        ProfilPasar::current()->update(['whatsapp' => '081234567890']);
         $produk = $this->createProduct('benih', 'ekor');
 
-        $response = $this->from(route('public.checkout'))
-            ->withSession([
-                'cart' => [
-                    $produk->id => [
-                        'nama' => $produk->nama,
-                        'qty' => 1.5,
-                        'harga' => $produk->harga_jual,
-                        'satuan' => $produk->satuan,
-                        'foto' => null,
-                    ],
+        $response = $this->withSession([
+            'cart' => [
+                $produk->id => [
+                    'produk_id' => $produk->id,
+                    'nama' => $produk->nama,
+                    'qty' => 1.5,
+                    'harga' => $produk->harga_jual,
+                    'satuan' => $produk->satuan,
+                    'foto' => null,
                 ],
-            ])->post(route('public.checkout.process'), [
-                'nama' => 'Pembeli',
-                'whatsapp' => '08123456789',
-                'metode_pengambilan' => 'ambil',
-                'metode_bayar' => 'tunai',
-            ]);
+            ],
+        ])->postJson(route('public.cart.whatsapp.checkout'), [
+            'nama' => 'Pembeli',
+            'alamat' => 'Sukaratu',
+        ]);
 
-        $response->assertRedirect(route('public.cart'))
-            ->assertSessionHas('error', 'Jumlah Produk Test harus berupa bilangan bulat minimal 1 ekor.');
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['cart' => 'Data jumlah produk tidak valid.'])
+            ->assertSessionHas('cart');
         $this->assertSame('10.00', $produk->fresh()->stok);
         $this->assertDatabaseCount('pesanans', 0);
     }
@@ -171,6 +174,153 @@ class PublicCartControllerTest extends TestCase
             ->assertDontSee('bi-arrow-right', false);
     }
 
+    public function test_checkout_and_floating_buttons_use_the_normalized_profile_whatsapp_number(): void
+    {
+        $profil = ProfilPasar::current();
+        $profil->update(['whatsapp' => '081234567890']);
+        $produk = $this->createProduct('konsumsi', 'kg');
+        $produk->update(['foto' => 'produks/ikan-test.jpg']);
+
+        $response = $this->withSession([
+            'cart' => [
+                $produk->id => [
+                    'nama' => $produk->nama,
+                    'qty' => 1.0,
+                    'harga' => $produk->harga_jual,
+                    'satuan' => $produk->satuan,
+                    'foto' => 'produks/ikan-test.jpg',
+                ],
+            ],
+        ])->get(route('public.cart'));
+
+        $response->assertOk()
+            ->assertSee('id="btnCheckoutWA"', false)
+            ->assertSee('/cart/checkout/whatsapp', false)
+            ->assertSee('/storage/produks/ikan-test.jpg', false)
+            ->assertSee('https://wa.me/6281234567890', false);
+        $this->assertSame('6281234567890', $profil->fresh()->whatsapp_url_number);
+    }
+
+    public function test_whatsapp_checkout_reserves_stock_clears_the_cart_and_builds_a_photo_preview_link(): void
+    {
+        $profil = ProfilPasar::current();
+        $profil->update(['whatsapp' => '081234567890']);
+        $produk = $this->createProduct('konsumsi', 'kg');
+        $produk->forceFill([
+            'diskon_tipe' => 'persen',
+            'diskon_nilai' => 50,
+            'diskon_kg_nilai' => 50,
+        ])->save();
+        $produk->update(['foto' => 'produk/ikan-nila.jpg']);
+
+        $response = $this->withSession([
+            'cart' => [
+                $produk->id.'_kg' => [
+                    'produk_id' => $produk->id,
+                    'nama' => $produk->nama,
+                    'qty' => 2,
+                    'harga' => $produk->harga_jual,
+                    'satuan' => 'kg',
+                    'foto' => $produk->foto,
+                ],
+            ],
+        ])->postJson(route('public.cart.whatsapp.checkout'), [
+            'nama' => 'Aria',
+            'alamat' => 'Sukaratu',
+        ]);
+
+        $order = Pesanan::firstOrFail();
+        $response->assertOk()
+            ->assertSessionMissing('cart')
+            ->assertSessionHas('pending_whatsapp_order_id', $order->id);
+        $this->assertSame('pending_whatsapp', $order->status);
+        $this->assertSame('8.00', $produk->fresh()->stok);
+        $this->assertDatabaseHas('stok_movements', [
+            'produk_id' => $produk->id,
+            'source_id' => $order->id,
+            'tipe' => 'reservasi',
+        ]);
+
+        $whatsappUrl = $response->json('whatsapp_url');
+        $this->assertStringStartsWith('https://wa.me/6281234567890?', $whatsappUrl);
+        parse_str((string) parse_url($whatsappUrl, PHP_URL_QUERY), $query);
+        $this->assertStringStartsWith('Halo Admin Pasar Ikan Kawali,', $query['text']);
+        $this->assertStringContainsString(route('public.produk.detail', $produk->slug), $query['text']);
+        $this->assertStringContainsString('Total Belanja: Rp 2.000', $query['text']);
+    }
+
+    public function test_unconfirmed_whatsapp_order_expires_and_restores_stock(): void
+    {
+        ProfilPasar::current()->update(['whatsapp' => '081234567890']);
+        $produk = $this->createProduct('konsumsi', 'kg');
+        $this->withSession($this->whatsappCart($produk))
+            ->postJson(route('public.cart.whatsapp.checkout'), [
+                'nama' => 'Aria',
+                'alamat' => 'Sukaratu',
+            ])->assertOk();
+
+        $order = Pesanan::firstOrFail();
+        $this->travel(16)->minutes();
+
+        $this->artisan('orders:expire-whatsapp')
+            ->expectsOutput('Expired 1 WhatsApp order reservation(s).')
+            ->assertExitCode(0);
+
+        $this->assertSame('expired', $order->fresh()->status);
+        $this->assertSame('10.00', $produk->fresh()->stok);
+        $this->assertDatabaseHas('stok_movements', [
+            'produk_id' => $produk->id,
+            'source_id' => $order->id,
+            'tipe' => 'release',
+        ]);
+    }
+
+    public function test_customer_confirmation_keeps_reserved_stock_deducted(): void
+    {
+        ProfilPasar::current()->update(['whatsapp' => '081234567890']);
+        $produk = $this->createProduct('konsumsi', 'kg');
+        $this->withSession($this->whatsappCart($produk))
+            ->postJson(route('public.cart.whatsapp.checkout'), [
+                'nama' => 'Aria',
+                'alamat' => 'Sukaratu',
+            ])->assertOk();
+
+        $order = Pesanan::firstOrFail();
+        $response = $this->postJson(route('public.cart.whatsapp.confirm'));
+
+        $response->assertOk();
+        $this->assertSame('confirmed', $order->fresh()->status);
+        $this->assertSame('8.00', $produk->fresh()->stok);
+    }
+
+    public function test_checkout_failure_does_not_clear_cart_or_reserve_stock(): void
+    {
+        ProfilPasar::current()->update(['whatsapp' => null]);
+        $produk = $this->createProduct('konsumsi', 'kg');
+
+        $response = $this->withSession($this->whatsappCart($produk))
+            ->postJson(route('public.cart.whatsapp.checkout'), [
+                'nama' => 'Aria',
+                'alamat' => 'Sukaratu',
+            ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors('whatsapp')
+            ->assertSessionHas('cart');
+        $this->assertSame('10.00', $produk->fresh()->stok);
+        $this->assertDatabaseCount('pesanans', 0);
+    }
+
+    public function test_product_page_exposes_its_photo_for_whatsapp_link_previews(): void
+    {
+        $produk = $this->createProduct('konsumsi', 'kg');
+        $produk->update(['foto' => 'produk/ikan-nila.jpg']);
+
+        $this->get(route('public.produk.detail', $produk->slug))
+            ->assertOk()
+            ->assertSee('<meta property="og:image" content="'.asset('storage/produk/ikan-nila.jpg').'">', false);
+    }
+
     private function createProduct(string $type, string $unit): Produk
     {
         $kategori = Kategori::create([
@@ -188,5 +338,21 @@ class PublicCartControllerTest extends TestCase
             'stok' => 10,
             'status' => true,
         ]);
+    }
+
+    private function whatsappCart(Produk $produk): array
+    {
+        return [
+            'cart' => [
+                $produk->id.'_kg' => [
+                    'produk_id' => $produk->id,
+                    'nama' => $produk->nama,
+                    'qty' => 2,
+                    'harga' => $produk->harga_jual,
+                    'satuan' => 'kg',
+                    'foto' => $produk->foto,
+                ],
+            ],
+        ];
     }
 }

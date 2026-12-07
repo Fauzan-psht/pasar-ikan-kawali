@@ -11,7 +11,7 @@ class Rating extends Model
 
     protected $fillable = [
         'produk_id', 'pesanan_id', 'nama', 'telepon',
-        'rating', 'komentar', 'status',
+        'rating', 'komentar', 'foto', 'status',
     ];
 
     public function produk()

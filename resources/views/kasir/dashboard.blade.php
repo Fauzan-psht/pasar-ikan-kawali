@@ -50,7 +50,7 @@
             @forelse($produkStokRendah as $p)
             <div class="d-flex justify-content-between py-2 border-bottom">
                 <span style="font-size:0.9rem;">{{ $p->nama }}</span>
-                <span class="badge-soft warning">{{ $p->stok }} {{ $p->satuan }}</span>
+                <span class="badge-soft warning">{{ $p->stok_format }} {{ $p->satuan }}</span>
             </div>
             @empty
             <p class="text-muted text-center py-4">Semua stok aman.</p>
@@ -60,7 +60,7 @@
         <div class="panel mt-3">
             <div class="panel-title"><i class="bi bi-lightning-charge text-warning"></i> Shortcut</div>
             <a href="{{ route('kasir.pos') }}" class="btn btn-primary-custom w-100">
-                <i class="bi bi-cart-check me-2"></i> Buka POS / Kasir
+                <i class="bi bi-cart-check me-2"></i> Buka Kasir
             </a>
         </div>
     </div>

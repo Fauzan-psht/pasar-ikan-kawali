@@ -40,12 +40,12 @@ class DashboardController extends Controller
 
         $totalProduk = Produk::aktif()->count();
         $totalKategori = Kategori::aktif()->count();
-        $pesananMasuk = Pesanan::whereIn('status', ['pending_payment', 'confirmed', 'processing'])->count();
+        $pesananMasuk = Pesanan::whereIn('status', ['pending_payment', 'pending_whatsapp', 'confirmed', 'processing'])->count();
         $stokMenipis = Produk::whereColumn('stok', '<=', 'stok_minimum')->where('status', 1)->count();
         $totalUser = User::where('is_active', 1)->count();
 
         $transaksiTerbaru = Transaksi::with(['user', 'pelanggan'])->latest()->take(10)->get();
-        $pesananTerbaru = Pesanan::latest()->take(5)->get();
+        $pesananTerbaru = Pesanan::with('details')->latest()->take(5)->get();
 
         return view('admin.dashboard', compact(
             'omzetHariIni', 'omzetBulanIni', 'totalProduk', 'totalKategori',

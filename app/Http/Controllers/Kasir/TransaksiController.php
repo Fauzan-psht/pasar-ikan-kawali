@@ -11,9 +11,19 @@ class TransaksiController extends Controller
     {
         // Kasir hanya melihat transaksinya sendiri
         $transaksis = Transaksi::where('user_id', auth()->id())
+            ->with('details')
             ->latest()
-            ->paginate(15);
-            
+            ->get();
+
         return view('kasir.transaksi.index', compact('transaksis'));
+    }
+
+    public function show(Transaksi $transaksi)
+    {
+        abort_unless($transaksi->user_id === auth()->id(), 404);
+
+        $transaksi->load('details', 'pelanggan');
+
+        return view('kasir.transaksi.show', compact('transaksi'));
     }
 }

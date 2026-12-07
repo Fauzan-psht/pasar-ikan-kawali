@@ -12,8 +12,15 @@ class Pesanan extends Model
     protected $fillable = [
         'nomor', 'pelanggan_id', 'guest_name', 'guest_phone', 'alamat',
         'metode_pengambilan', 'subtotal', 'ongkir', 'total',
-        'status', 'catatan',
+        'status', 'whatsapp_expires_at', 'catatan',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'whatsapp_expires_at' => 'datetime',
+        ];
+    }
 
     public function pelanggan()
     {
@@ -42,6 +49,6 @@ class Pesanan extends Model
 
     public static function generateNomor(): string
     {
-        return 'ORD-' . now()->format('YmdHis') . '-' . strtoupper(bin2hex(random_bytes(2)));
+        return 'ORD-'.now()->format('YmdHis').'-'.strtoupper(bin2hex(random_bytes(2)));
     }
 }

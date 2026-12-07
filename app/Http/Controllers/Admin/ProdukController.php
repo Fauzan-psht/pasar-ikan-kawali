@@ -5,71 +5,38 @@ namespace App\Http\Controllers\Admin;
 use App\Helpers\ActivityLogger;
 use App\Http\Controllers\Controller;
 use App\Models\Kategori;
-use App\Models\Produk; // Tambahan
+use App\Models\Produk;
 use App\Services\ImageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Yajra\DataTables\Facades\DataTables;
 
 class ProdukController extends Controller
 {
     public function index(Request $request)
     {
-        if ($request->ajax()) {
-            $columnNames = [
-                'produks.foto',
-                'produks.nama',
-                'kategoris.nama',
-                'produks.tipe_produk',
-                'produks.harga_jual',
-                'produks.stok',
-                'produks.status',
-                'actions',
-                'produks.created_at',
-                'produks.id',
-            ];
-
-            $request->validate([
-                'columns' => ['required', 'array', 'size:10'],
-                'columns.*.name' => ['required', 'string', Rule::in($columnNames)],
-                'order' => ['sometimes', 'array'],
-                'order.*.column' => ['integer', Rule::in([1, 2, 3, 4, 5, 6, 8, 9])],
-                'order.*.dir' => ['required', Rule::in(['asc', 'desc'])],
-                'start' => ['sometimes', 'integer', 'min:0'],
-                'length' => ['sometimes', 'integer', 'between:1,100'],
-                'search.value' => ['sometimes', 'string', 'max:100'],
-                'search.regex' => ['sometimes', Rule::in(['false', '0', false, 0])],
-            ]);
-
-            if (array_column($request->input('columns'), 'name') !== $columnNames) {
-                throw ValidationException::withMessages([
-                    'columns' => 'Kolom tabel tidak valid.',
-                ]);
-            }
-
-            $dataTableQuery = Produk::query()
-                ->leftJoin('kategoris', 'kategoris.id', '=', 'produks.kategori_id')
-                ->select('produks.*', 'kategoris.nama as kategori_nama');
-
-            return DataTables::eloquent($dataTableQuery)
-                ->addColumn('actions', fn (Produk $produk): string => view('admin.produk.partials.actions', compact('produk'))->render())
-                ->escapeColumns([])
-                ->rawColumns(['actions'])
-                ->toJson();
-        }
-
         $query = Produk::with('kategori');
 
         if ($request->filled('q')) {
             $query->where('nama', 'like', '%'.$request->q.'%');
         }
 
-        $produks = $query->latest()->paginate(10)->withQueryString();
+        if ($request->ajax() || $request->wantsJson()) {
+            $tableQuery = Produk::query()
+                ->leftJoin('kategoris', 'kategoris.id', '=', 'produks.kategori_id')
+                ->select('produks.*', 'kategoris.nama as kategori_nama');
 
-        return view('admin.produk.index', compact('produks'));
+            return DataTables::eloquent($tableQuery)
+                ->addColumn('actions', fn (Produk $produk) => '<button class="btn btn-sm btn-warning"><i class="bi bi-pencil"></i></button>')
+                ->rawColumns(['actions'])
+                ->toJson();
+        }
+
+        $produks = $query->orderByDesc('created_at')->orderByDesc('id')->get();
+        $kategoris = Kategori::where('status', true)->orderBy('tipe')->orderBy('nama')->get();
+
+        return view('admin.produk.index', compact('produks', 'kategoris'));
     }
 
     public function create()
@@ -79,8 +46,15 @@ class ProdukController extends Controller
         return view('admin.produk.create', compact('kategoris'));
     }
 
-    public function store(Request $request, ImageService $imageService)
+    public function show(Produk $produk)
     {
+        return response()->json($produk->load('kategori'));
+    }
+
+    public function store(Request $request)
+    {
+        $this->normalizeCurrencyInputs($request);
+
         $validated = $request->validate([
             'kategori_id' => 'required|exists:kategoris,id',
             'nama' => 'required|string|max:255',
@@ -88,7 +62,8 @@ class ProdukController extends Controller
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'tipe_produk' => 'required|in:konsumsi,benih',
             'satuan' => 'required|in:kg,ekor',
-            'harga_jual' => 'required|numeric|min:0',
+            'harga_jual' => 'required|numeric|min:1',
+            'harga_jual_kg' => 'nullable|numeric|min:0',
             'harga_modal' => 'nullable|numeric|min:0',
             'stok' => 'required|numeric|min:0',
             'stok_minimum' => 'required|numeric|min:0',
@@ -97,15 +72,16 @@ class ProdukController extends Controller
 
         $validated['slug'] = Str::slug($request->nama).'-'.Str::random(4);
         $validated['harga_modal'] = $validated['harga_modal'] ?? 0;
+        if ((float) $validated['harga_jual'] < (float) $validated['harga_modal']) {
+            return back()->withErrors(['harga_jual' => 'Harga jual tidak boleh lebih kecil dari harga modal agar tidak rugi.'])->withInput();
+        }
         $validated['status'] = $request->has('status') ? 1 : 0;
 
         if ($request->hasFile('foto')) {
-            $validated['foto'] = $imageService->store($request->file('foto'), 'produk', 'foto');
+            $validated['foto'] = $this->storeOptimizedImage($request->file('foto'));
         }
 
         $produk = Produk::create($validated);
-
-        // Catat Log
         ActivityLogger::log('Tambah Produk Baru', $produk, null, $produk->toArray());
 
         return redirect()->route('admin.produk.index')->with('success', 'Produk berhasil ditambahkan!');
@@ -120,6 +96,8 @@ class ProdukController extends Controller
 
     public function update(Request $request, Produk $produk, ImageService $imageService)
     {
+        $this->normalizeCurrencyInputs($request);
+
         $validated = $request->validate([
             'kategori_id' => 'required|exists:kategoris,id',
             'nama' => 'required|string|max:255',
@@ -127,7 +105,8 @@ class ProdukController extends Controller
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'tipe_produk' => 'required|in:konsumsi,benih',
             'satuan' => 'required|in:kg,ekor',
-            'harga_jual' => 'required|numeric|min:0',
+            'harga_jual' => 'required|numeric|min:1',
+            'harga_jual_kg' => 'nullable|numeric|min:0',
             'harga_modal' => 'nullable|numeric|min:0',
             'stok' => 'required|numeric|min:0',
             'stok_minimum' => 'required|numeric|min:0',
@@ -135,46 +114,79 @@ class ProdukController extends Controller
         ]);
 
         $validated['harga_modal'] = $validated['harga_modal'] ?? 0;
+        if ((float) $validated['harga_jual'] < (float) $validated['harga_modal']) {
+            return back()->withErrors(['harga_jual' => 'Harga jual tidak boleh lebih kecil dari harga modal agar tidak rugi.'])->withInput();
+        }
         $validated['status'] = $request->has('status') ? 1 : 0;
+        $oldImage = $produk->foto;
+        $replacingImage = $request->hasFile('foto');
 
-        $oldFoto = $produk->foto;
-
-        if ($request->hasFile('foto')) {
-            $validated['foto'] = $imageService->store($request->file('foto'), 'produk', 'foto');
+        if ($replacingImage) {
+            $validated['foto'] = $this->storeOptimizedImage($request->file('foto'));
         }
 
         $before = $produk->getOriginal();
         $produk->update($validated);
 
-        if ($request->hasFile('foto') && $oldFoto) {
-            Storage::disk('public')->delete($oldFoto);
-        }
-
-        // Catat Log
         ActivityLogger::log('Update Produk', $produk, $before, $produk->getChanges());
+
+        if ($replacingImage && $oldImage && ! $imageService->delete($oldImage)) {
+            return redirect()->route('admin.produk.index')->with('error', 'Produk berhasil diperbarui, tetapi foto lama gagal dihapus dari penyimpanan.');
+        }
 
         return redirect()->route('admin.produk.index')->with('success', 'Produk berhasil diperbarui!');
     }
 
-    public function destroy(Produk $produk)
+    public function destroy(Produk $produk, ImageService $imageService)
     {
+        if ($produk->foto && ! $imageService->delete($produk->foto)) {
+            return back()->with('error', 'Foto produk gagal dihapus. Data produk tetap disimpan.');
+        }
+
         if ($produk->detailTransaksis()->count() > 0 || $produk->detailPesanans()->count() > 0) {
-            $produk->update(['status' => false]);
-            // Catat Log
-            ActivityLogger::log('Nonaktifkan Produk (Ada Histori)', $produk, $produk->toArray(), ['status' => false]);
+            $before = $produk->toArray();
+            $produk->update(['status' => false, 'foto' => null]);
+            ActivityLogger::log('Nonaktifkan Produk (Ada Histori)', $produk, $before, ['status' => false, 'foto' => null]);
 
-            return back()->with('success', 'Produk memiliki riwayat transaksi, sehingga dinonaktifkan (tidak dihapus permanen).');
+            return back()->with('success', 'Produk memiliki riwayat transaksi, sehingga dinonaktifkan. Foto produk juga sudah dihapus.');
         }
 
-        if ($produk->foto) {
-            Storage::disk('public')->delete($produk->foto);
-        }
-
-        // Catat Log Sebelum Hapus
         ActivityLogger::log('Hapus Produk', $produk, $produk->toArray(), null);
 
         $produk->delete();
 
         return back()->with('success', 'Produk berhasil dihapus!');
+    }
+
+    private function storeOptimizedImage($file): string
+    {
+        $source = imagecreatefromstring(file_get_contents($file->getRealPath()));
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $maxWidth = 1920;
+        $newWidth = min($width, $maxWidth);
+        $newHeight = (int) round($height * ($newWidth / $width));
+        $canvas = imagecreatetruecolor($newWidth, $newHeight);
+        $white = imagecolorallocate($canvas, 255, 255, 255);
+        imagefill($canvas, 0, 0, $white);
+        imagecopyresampled($canvas, $source, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+        ob_start();
+        imagejpeg($canvas, null, 85);
+        $contents = ob_get_clean();
+        imagedestroy($source);
+        imagedestroy($canvas);
+        $path = 'produk/'.Str::uuid().'.jpg';
+        Storage::disk('public')->put($path, $contents);
+
+        return $path;
+    }
+
+    private function normalizeCurrencyInputs(Request $request): void
+    {
+        foreach (['harga_jual', 'harga_jual_kg', 'harga_modal'] as $field) {
+            if ($request->has($field) && is_string($request->input($field))) {
+                $request->merge([$field => preg_replace('/\D/', '', $request->input($field))]);
+            }
+        }
     }
 }

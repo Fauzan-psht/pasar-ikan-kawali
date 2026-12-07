@@ -38,7 +38,7 @@
                     <td>
                         @php
                             $badge = match($p->status) {
-                                'pending_payment' => 'warning',
+                                'pending_payment', 'pending_whatsapp' => 'warning',
                                 'confirmed', 'processing' => 'info',
                                 'ready' => 'primary',
                                 'completed' => 'success',
@@ -60,6 +60,6 @@
             </tbody>
         </table>
     </div>
-    <div class="mt-3">{{ $pesanans->links() }}</div>
+    <div class="mt-3">{{ $pesanans->links('components.pagination') }}</div>
 </div>
 @endsection

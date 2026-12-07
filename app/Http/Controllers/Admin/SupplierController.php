@@ -10,35 +10,45 @@ class SupplierController extends Controller
 {
     public function index()
     {
-        $suppliers = Supplier::latest()->paginate(10);
+        $suppliers = Supplier::withSum('stokMasukDetails', 'qty')->with('stokMasukDetails.produk', 'stokMasukDetails.stokMasuk')->latest()->get();
+
         return view('admin.supplier.index', compact('suppliers'));
     }
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nama' => 'required|string|max:255',
-            'telepon' => 'nullable|string|max:20',
+            'telepon' => ['required', 'regex:/^[0-9]{1,13}$/'],
             'alamat' => 'nullable|string',
+        ], [
+            'nama.required' => 'Nama supplier wajib diisi.',
+            'telepon.required' => 'Nomor telepon supplier wajib diisi.',
+            'telepon.regex' => 'Nomor telepon hanya boleh berisi angka dan maksimal 13 digit.',
         ]);
 
-        Supplier::create($request->all());
+        Supplier::create($validated);
+
         return back()->with('success', 'Supplier berhasil ditambahkan.');
     }
 
     public function update(Request $request, Supplier $supplier)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nama' => 'required|string|max:255',
-            'telepon' => 'nullable|string|max:20',
+            'telepon' => ['required', 'regex:/^[0-9]{1,13}$/'],
             'alamat' => 'nullable|string',
-            'status' => 'boolean'
+            'status' => 'boolean',
+        ], [
+            'nama.required' => 'Nama supplier wajib diisi.',
+            'telepon.required' => 'Nomor telepon supplier wajib diisi.',
+            'telepon.regex' => 'Nomor telepon hanya boleh berisi angka dan maksimal 13 digit.',
         ]);
 
         $supplier->update([
-            'nama' => $request->nama,
-            'telepon' => $request->telepon,
-            'alamat' => $request->alamat,
+            'nama' => $validated['nama'],
+            'telepon' => $validated['telepon'],
+            'alamat' => $validated['alamat'] ?? null,
             'status' => $request->has('status') ? 1 : 0,
         ]);
 
@@ -48,6 +58,7 @@ class SupplierController extends Controller
     public function destroy(Supplier $supplier)
     {
         $supplier->delete();
+
         return back()->with('success', 'Supplier berhasil dihapus.');
     }
 }

@@ -12,6 +12,7 @@ class DetailTransaksi extends Model
     protected $fillable = [
         'transaksi_id', 'produk_id', 'nama_snapshot', 'qty',
         'satuan_snapshot', 'harga_snapshot', 'subtotal',
+        'harga_asli_snapshot', 'diskon_nilai_snapshot', 'diskon_tipe_snapshot', 'harga_modal_snapshot',
     ];
 
     public function transaksi()

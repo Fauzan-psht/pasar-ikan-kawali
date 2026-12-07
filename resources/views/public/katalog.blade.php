@@ -6,14 +6,16 @@
 <div class="page-header">
     <div class="container">
         <nav class="breadcrumb-custom mb-2"><a href="{{ route('public.home') }}">Beranda</a> / Katalog</nav>
-        <h1>Katalog Ikan Air Tawar</h1>
+        <h1 class="animate-text">Katalog Ikan Air Tawar</h1>
     </div>
 </div>
 
-<section class="py-5">
-    <div class="container py-4">
+<section class="underwater-section underwater-surface py-5">
+    @include('public.partials.underwater-bg')
+
+    <div class="container py-4 underwater-section__content">
         {{-- Filter --}}
-        <div class="d-flex flex-wrap gap-2 mb-4 justify-content-center">
+        <div class="d-flex flex-wrap gap-2 mb-4 justify-content-center animate-card">
             <a href="{{ route('public.katalog') }}" class="btn {{ request('tipe') ? 'btn-outline-secondary' : 'btn-hero-primary' }} btn-sm px-3">
                 Semua
             </a>
@@ -27,16 +29,28 @@
 
         <div class="row g-4 public-product-grid">
             @forelse($produks as $p)
-            <div class="col-md-6 col-lg-4">
+            {{-- TAMBAHAN CLASS animate-card DI SINI --}}
+            <div class="col-md-6 col-lg-4 animate-card">
                 <div class="card-modern">
                     <div class="card-img">
                         <span class="badge-tipe {{ $p->tipe_produk === 'benih' ? 'benih' : '' }}">
                             {{ $p->tipe_produk === 'benih' ? 'Benih' : 'Konsumsi' }}
                         </span>
-                        @if($p->foto)
-                            <img src="{{ asset('storage/'.$p->foto) }}" alt="{{ $p->nama }}">
-                        @else
-                            <i class="bi bi-fish"></i>
+                        <img
+                            src="{{ $p->catalog_image['url'] }}"
+                            class="{{ $p->catalog_image['is_fallback'] ? 'catalog-fallback-image' : '' }}"
+                            alt="{{ $p->catalog_image['is_fallback'] ? 'Foto sementara '.$p->nama : $p->nama }}"
+                            loading="lazy"
+                        >
+                        @if($p->catalog_image['is_fallback'])
+                            <a
+                                class="catalog-image-credit"
+                                href="{{ $p->catalog_image['source'] }}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                Foto sementara: {{ $p->catalog_image['credit'] }}
+                            </a>
                         @endif
                     </div>
                     <div class="card-body">
@@ -44,7 +58,7 @@
                         <div class="price">
                             {{ $p->harga_format }} <small>/ {{ $p->satuan }}</small>
                         </div>
-                        <p style="color:var(--gray-700);font-size:0.88rem;margin-top:0.5rem;">Stok: {{ $p->stok }} {{ $p->satuan }}</p>
+                        <p style="color:var(--gray-700);font-size:0.88rem;margin-top:0.5rem;">Stok: {{ $p->stok_format }} {{ $p->satuan }}</p>
                         <a href="{{ route('public.produk.detail', $p->slug) }}" class="btn btn-detail">
                             Lihat Detail <i class="bi bi-arrow-right ms-1"></i>
                         </a>
@@ -56,7 +70,8 @@
             @endforelse
         </div>
 
-        <div class="public-pagination mt-4">{{ $produks->onEachSide(1)->links('pagination::bootstrap-5') }}</div>
+        {{-- PAGINATION KUSTOM MILIKMU (TIDAK DIUBAH) --}}
+        <div class="public-pagination mt-4">{{ $produks->onEachSide(1)->links('components.pagination') }}</div>
     </div>
 </section>
 @endsection

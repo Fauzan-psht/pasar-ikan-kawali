@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -13,6 +14,29 @@ class ImageService
     private const MAX_DIMENSION = 1920;
 
     private const MAX_SOURCE_PIXELS = 20000000;
+
+    public function delete(string $path): bool
+    {
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($path)) {
+            return true;
+        }
+
+        $deleteReturned = $disk->delete($path);
+
+        if (! $disk->exists($path)) {
+            return true;
+        }
+
+        Log::warning('Stored image could not be deleted.', [
+            'disk' => 'public',
+            'path' => $path,
+            'delete_returned' => $deleteReturned,
+        ]);
+
+        return false;
+    }
 
     public function store(UploadedFile $file, string $directory, string $field): string
     {

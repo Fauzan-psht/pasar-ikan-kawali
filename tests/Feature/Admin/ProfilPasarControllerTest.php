@@ -28,6 +28,22 @@ class ProfilPasarControllerTest extends TestCase
         ]);
     }
 
+    public function test_profile_saves_receipt_footer_text(): void
+    {
+        $admin = $this->createAdmin();
+        $footerText = 'Terima kasih telah berbelanja.';
+
+        $response = $this->actingAs($admin)->put(route('admin.profil.update'), [
+            'nama' => 'Pasar Ikan Kawali',
+            'footer_struk' => $footerText,
+        ]);
+
+        $response->assertRedirect(route('admin.profil.index'));
+        $this->assertDatabaseHas('profil_pasar', [
+            'footer_struk' => $footerText,
+        ]);
+    }
+
     public function test_profile_rejects_non_digit_phone_and_whatsapp_values(): void
     {
         $admin = $this->createAdmin();

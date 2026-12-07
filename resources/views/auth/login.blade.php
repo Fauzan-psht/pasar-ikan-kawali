@@ -1,10 +1,5 @@
 <x-guest-layout>
     <div class="mx-auto w-full max-w-md">
-        <a href="{{ route('public.home') }}" class="mb-7 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-teal-600">
-            <i class="bi bi-arrow-left"></i>
-            Kembali ke beranda
-        </a>
-
         <div class="mb-8">
             <p class="mb-2 text-sm font-bold uppercase tracking-[0.18em] text-teal-600">Area Staff</p>
             <h2 class="login-brand text-3xl font-extrabold text-slate-900 sm:text-4xl">Selamat datang</h2>

@@ -25,7 +25,7 @@
                 @foreach($stok->details as $d)
                 <tr>
                     <td>{{ $d->produk->nama ?? 'Produk Dihapus' }}</td>
-                    <td>{{ $d->qty }} {{ $d->produk->satuan ?? '' }}</td>
+                    <td>{{ rtrim(rtrim(number_format($d->qty, 2, '.', ''), '0'), '.') }} {{ $d->produk->satuan ?? '' }}</td>
                     <td>Rp {{ number_format($d->harga_modal, 0, ',', '.') }}</td>
                     <td class="text-end fw-bold">Rp {{ number_format($d->subtotal, 0, ',', '.') }}</td>
                 </tr>
@@ -34,6 +34,7 @@
         </table>
     </div>
     <div class="mt-3">
+        <a href="{{ route('admin.stok.print', $stok) }}" target="_blank" class="btn btn-primary-custom"><i class="bi bi-printer me-1"></i> Cetak Bukti Supplier</a>
         <a href="{{ route('admin.stok.index') }}" class="btn btn-secondary">Kembali</a>
     </div>
 </div>

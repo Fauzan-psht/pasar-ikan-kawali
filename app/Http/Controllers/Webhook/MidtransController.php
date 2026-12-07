@@ -16,7 +16,6 @@ class MidtransController extends Controller
         $serverKey = config('services.midtrans.server_key');
         $hashed = hash('sha512', $request->order_id.$request->status_code.$request->gross_amount.$serverKey);
 
-        // Verifikasi Signature
         if ($hashed !== $request->signature_key) {
             return response()->json(['message' => 'Invalid signature'], 403);
         }
@@ -27,28 +26,29 @@ class MidtransController extends Controller
         }
 
         $payment = Payment::where('pesanan_id', $pesanan->id)->latest()->first();
-
-        if (! $payment) {
-            return response()->json(['message' => 'Payment not found'], 404);
-        }
-
         $transactionStatus = $request->transaction_status;
 
         DB::beginTransaction();
         try {
             if ($transactionStatus == 'capture' || $transactionStatus == 'settlement') {
-                $payment->update(['status' => 'paid', 'paid_at' => now()]);
+                if ($payment) {
+                    $payment->update(['status' => 'paid', 'paid_at' => now()]);
+                }
                 $pesanan->update(['status' => 'confirmed']);
-            } elseif ($transactionStatus == 'pending') {
-                // Biarkan pending
             } elseif ($transactionStatus == 'deny' || $transactionStatus == 'expire' || $transactionStatus == 'cancel') {
-                $payment->update(['status' => 'failed']);
-                $pesanan->update(['status' => 'cancelled']);
+                if ($payment) {
+                    $payment->update(['status' => 'failed']);
+                }
 
-                // Kembalikan stok karena gagal bayar
-                foreach ($pesanan->details as $detail) {
-                    if ($detail->produk_id) {
-                        Produk::where('id', $detail->produk_id)->increment('stok', $detail->qty);
+                // Hanya kembalikan stok jika sebelumnya belum expired
+                if ($pesanan->status !== 'expired' && $pesanan->status !== 'cancelled') {
+                    $pesanan->update(['status' => 'expired']);
+
+                    // Kembalikan stok
+                    foreach ($pesanan->details as $detail) {
+                        if ($detail->produk_id) {
+                            Produk::where('id', $detail->produk_id)->increment('stok', $detail->qty);
+                        }
                     }
                 }
             }

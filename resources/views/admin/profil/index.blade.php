@@ -52,6 +52,16 @@
                         <input type="text" name="jam_buka" class="form-control" value="{{ old('jam_buka', $profil->jam_buka) }}" placeholder="Contoh: Setiap hari, 06:00 - 18:00">
                     </div>
                 </div>
+                                <div class="mb-3">
+                    <label class="form-label fw-semibold">Jam Buka</label>
+                    <input type="text" name="jam_buka" class="form-control" value="{{ old('jam_buka', $profil->jam_buka) }}">
+                </div>
+                
+                <!-- TAMBAHAN: Footer Struk -->
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Teks Footer Struk Kasir</label>
+                    <textarea name="footer_struk" class="form-control" rows="2" placeholder="Contoh: Terima kasih telah berbelanja...">{{ old('footer_struk', $profil->footer_struk) }}</textarea>
+                </div>
                 <div class="row">
                     <div class="col-md-4 mb-3">
                         <label class="form-label fw-semibold">Telepon</label>
@@ -120,13 +130,13 @@
                     <input type="url" name="instagram" class="form-control" value="{{ old('instagram', $profil->instagram) }}">
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-semibold">YouTube</label>
-                    <input type="url" name="youtube" class="form-control" value="{{ old('youtube', $profil->youtube) }}">
+                    <label class="form-label fw-semibold">TikTok</label>
+                    <input type="url" name="tiktok" class="form-control" value="{{ old('tiktok', $profil->tiktok) }}" placeholder="https://www.tiktok.com/@...">
                 </div>
             </div>
 
             <button type="submit" class="btn btn-primary-custom w-100 py-2">
-                <i class="bi bi-save me-2"></i> Simpan Perubahan
+                <i class="bi bi-save me-2"></i> Update Perubahan
             </button>
         </div>
     </div>

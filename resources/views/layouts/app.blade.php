@@ -63,8 +63,18 @@
             font-size: 1.35rem;
             display: flex;
             align-items: center;
-            gap: 0.6rem;
+            gap: 0.8rem;
         }
+        
+        /* PERBAIKAN: Membatasi ukuran gambar logo agar tidak raksasa */
+        .navbar-custom .navbar-brand img {
+            height: 40px; 
+            width: auto; 
+            max-width: 100px; 
+            object-fit: contain; 
+            border-radius: 8px;
+        }
+
         .navbar-custom .navbar-brand .brand-icon {
             width: 38px; height: 38px;
             background: linear-gradient(135deg, var(--accent-teal), var(--accent-cyan));
@@ -399,6 +409,13 @@
 
         /* ====== RATING STARS ====== */
         .stars { color: var(--accent-gold); }
+
+        /* Untuk Lenis */
+        html.lenis { height: auto; }
+        .lenis.lenis-smooth { scroll-behavior: auto; }
+        .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+        .lenis.lenis-stopped { overflow: hidden; }
+        .lenis.lenis-scrolling iframe { pointer-events: none; }
     </style>
     @stack('styles')
 </head>
@@ -416,17 +433,93 @@
 {{-- WHATSAPP FLOAT --}}
 @php $profil = \App\Models\ProfilPasar::current(); @endphp
 @if($profil->whatsapp)
-<a href="https://wa.me/{{ preg_replace('/^0/', '62', $profil->whatsapp) }}" target="_blank" class="wa-float" title="Hubungi via WhatsApp">
+<a href="https://wa.me/{{ $profil->whatsapp_url_number }}" target="_blank" class="wa-float" title="Hubungi via WhatsApp">
     <i class="bi bi-whatsapp"></i>
 </a>
 @endif
 
+<!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- 1. LIBRARY ANIMASI -->
+<script src="https://cdn.jsdelivr.net/npm/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/motion@10.16.2/dist/motion.min.js"></script>
+
 <script>
-    // Navbar scroll effect
-    window.addEventListener('scroll', () => {
-        const nav = document.querySelector('.navbar-custom');
-        if (nav) nav.classList.toggle('scrolled', window.scrollY > 50);
+    // ==========================================
+    // 1. SETUP LENIS (Smooth Scroll)
+    // ==========================================
+    const lenis = new Lenis({
+        duration: 1.2,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        direction: 'vertical',
+        gestureDirection: 'vertical',
+        smooth: true,
+        mouseMultiplier: 1,
+        smoothTouch: false,
+        touchMultiplier: 2,
+    });
+
+    function raf(time) {
+        lenis.raf(time);
+        requestAnimationFrame(raf);
+    }
+    requestAnimationFrame(raf);
+
+    // ==========================================
+    // 2. SETUP GSAP (Judul Muncul Per Kata)
+    // ==========================================
+    gsap.registerPlugin(ScrollTrigger);
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const textElements = document.querySelectorAll('.animate-text');
+        
+        textElements.forEach((element) => {
+            const text = element.innerText.trim();
+            
+            element.innerHTML = text.split(/\s+/).map(word => 
+                `<span class="gsap-word" style="display:inline-block; opacity:0; transform:translateY(30px);">${word}&nbsp;</span>`
+            ).join('');
+
+            gsap.to(element.querySelectorAll('.gsap-word'), {
+                scrollTrigger: {
+                    trigger: element,
+                    start: "top 85%",
+                    toggleActions: "play none none reverse"
+                },
+                opacity: 1,
+                y: 0,
+                duration: 0.8,
+                stagger: 0.1,
+                ease: "back.out(1.5)"
+            });
+        });
+    });
+
+    // ==========================================
+    // 3. SETUP MOTION (Animasi Card & Hover)
+    // ==========================================
+    document.addEventListener("DOMContentLoaded", function() {
+        const { animate, inView } = Motion;
+
+        inView(".animate-card", (info) => {
+            animate(
+                info.target,
+                { opacity: [0, 1], y: [40, 0] },
+                { duration: 0.8, easing: [0.17, 0.55, 0.55, 1] }
+            );
+        });
+
+        document.querySelectorAll('.card-modern, .stat-card, .product-card').forEach(card => {
+            card.addEventListener('mouseenter', () => {
+                animate(card, { scale: 1.03 }, { duration: 0.3 });
+            });
+            card.addEventListener('mouseleave', () => {
+                animate(card, { scale: 1 }, { duration: 0.3 });
+            });
+        });
     });
 </script>
 @stack('scripts')

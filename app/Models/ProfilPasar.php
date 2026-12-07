@@ -13,9 +13,9 @@ class ProfilPasar extends Model
 
     protected $fillable = [
         'nama', 'deskripsi', 'sejarah', 'visi', 'misi',
-        'alamat', 'telepon', 'whatsapp', 'email', 'jam_buka',
+        'alamat', 'telepon', 'whatsapp', 'email', 'jam_buka', 'footer_struk',
         'logo', 'banner', 'maps_url', 'maps_embed',
-        'facebook', 'instagram', 'youtube',
+        'facebook', 'instagram', 'tiktok',
     ];
 
     public static function current(): self
@@ -24,6 +24,23 @@ class ProfilPasar extends Model
             'nama' => 'Pasar Ikan Kawali',
             'deskripsi' => 'Pasar Ikan Air Tawar Kawali',
         ]);
+    }
+
+    public function getWhatsappUrlNumberAttribute(): ?string
+    {
+        $number = preg_replace('/[^0-9]/', '', (string) $this->whatsapp);
+
+        if ($number === null || $number === '') {
+            return null;
+        }
+
+        if (str_starts_with($number, '0')) {
+            $number = '62'.substr($number, 1);
+        } elseif (! str_starts_with($number, '62')) {
+            $number = '62'.$number;
+        }
+
+        return $number;
     }
 
     public function getMapsEmbedUrlAttribute(): ?string

@@ -22,9 +22,9 @@
     </div>
     <div class="col-md-6 col-xl-3">
         <div class="stat-card">
-            <div class="stat-icon gold"><i class="bi bi-bag-check"></i></div>
-            <div class="stat-value">{{ $pesananMasuk }}</div>
-            <div class="stat-label">Pesanan Masuk</div>
+            <div class="stat-icon gold"><i class="bi bi-shop"></i></div>
+            <div class="stat-value">Kasir</div>
+            <div class="stat-label">Pembelian dilakukan langsung di pasar</div>
         </div>
     </div>
     <div class="col-md-6 col-xl-3">
@@ -88,21 +88,32 @@
         </div>
     </div>
     <div class="col-lg-5">
-        <div class="panel">
-            <div class="panel-title"><i class="bi bi-bag-check text-primary"></i> Pesanan Online Terbaru</div>
-            @forelse($pesananTerbaru as $p)
-            <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                <div>
-                    <div style="font-weight:600;font-size:0.9rem;">{{ $p->guest_name ?? 'Guest' }}</div>
-                    <small class="text-muted">{{ $p->nomor }}</small>
-                </div>
-                <div class="text-end">
-                    <div style="font-weight:700;color:var(--primary-600);">Rp {{ number_format($p->total, 0, ',', '.') }}</div>
-                    <span class="badge-soft info">{{ $p->status }}</span>
-                </div>
+        <div class="panel h-100">
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+                <div class="panel-title mb-0"><i class="bi bi-bag-check text-primary"></i> Pesanan Online Terbaru</div>
+                <a href="{{ route('admin.pesanan.index') }}" class="small">Lihat semua</a>
             </div>
+            @forelse($pesananTerbaru as $pesanan)
+                <div class="d-flex align-items-start justify-content-between gap-2 py-3 border-bottom">
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">{{ $pesanan->guest_name ?: 'Pelanggan' }}</div>
+                        <small class="text-muted">{{ $pesanan->nomor }} · {{ $pesanan->created_at->diffForHumans() }}</small>
+                        @if($pesanan->details->isNotEmpty())
+                            <div class="small mt-2">
+                                @foreach($pesanan->details as $detail)
+                                    <div><i class="bi bi-fish text-primary me-1"></i>{{ $detail->nama_snapshot }} · {{ $detail->qty }} {{ $detail->satuan_snapshot }}</div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                    <div class="text-end text-nowrap">
+                        <div class="small fw-semibold mb-1">Rp {{ number_format($pesanan->total, 0, ',', '.') }}</div>
+                        <span class="badge-soft {{ in_array($pesanan->status, ['pending_whatsapp', 'pending_payment'], true) ? 'warning' : 'info' }}">{{ strtoupper(str_replace('_', ' ', $pesanan->status)) }}</span>
+                        <a href="{{ route('admin.pesanan.show', $pesanan) }}" class="btn btn-sm btn-outline-primary d-block mt-2">Detail</a>
+                    </div>
+                </div>
             @empty
-            <p class="text-muted text-center py-4">Belum ada pesanan.</p>
+                <p class="small text-muted mb-0">Belum ada pesanan online.</p>
             @endforelse
         </div>
     </div>

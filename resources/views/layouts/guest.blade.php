@@ -66,6 +66,11 @@
         </style>
     </head>
     <body class="min-h-screen text-slate-900 antialiased">
+        <div id="loading-overlay" style="display:none;position:fixed;inset:0;background:rgba(248,250,252,0.85);backdrop-filter:blur(5px);z-index:99999;align-items:center;justify-content:center;flex-direction:column;">
+            <div style="width:3.5rem;height:3.5rem;border:5px solid #e2e8f0;border-top-color:#14b8a6;border-radius:50%;animation:spinGuest 0.8s linear infinite;"></div>
+            <div style="margin-top:1rem;font-weight:700;color:#0a2540;letter-spacing:0.08em;">MEMPROSES DATA...</div>
+        </div>
+        <style>@keyframes spinGuest{to{transform:rotate(360deg);}}</style>
         <main class="min-h-screen p-0 sm:p-6 lg:p-10 flex items-center justify-center">
             <div class="login-card w-full max-w-[1060px] min-h-screen sm:min-h-0 sm:rounded-[28px] overflow-hidden bg-white grid lg:grid-cols-[0.92fr_1.08fr]">
                 <section class="login-panel relative hidden lg:flex flex-col justify-between p-12 text-white overflow-hidden">
@@ -116,5 +121,56 @@
                 </section>
             </div>
         </main>
+        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+        <script>
+            document.addEventListener('submit', function(e) {
+                const form = e.target;
+                if (!form || form.tagName !== 'FORM') return;
+                if (form.dataset.submitted === 'true') {
+                    e.preventDefault();
+                    return;
+                }
+                form.dataset.submitted = 'true';
+                form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(btn => {
+                    btn.disabled = true;
+                });
+                const overlay = document.getElementById('loading-overlay');
+                if (overlay) overlay.style.display = 'flex';
+            });
+
+            window.addEventListener('pageshow', function() {
+                const overlay = document.getElementById('loading-overlay');
+                if (overlay) overlay.style.display = 'none';
+                document.querySelectorAll('form[data-submitted="true"]').forEach(form => {
+                    delete form.dataset.submitted;
+                    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(btn => {
+                        btn.disabled = false;
+                    });
+                });
+            });
+
+            document.addEventListener('DOMContentLoaded', function() {
+                if (typeof Swal === 'undefined') return;
+                if (@json(session('status') ?: session('success'))) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Berhasil!',
+                        text: @json(session('status') ?: session('success')),
+                        width: 460,
+                        padding: '2rem',
+                        confirmButtonColor: '#14B8A6'
+                    });
+                } else if (@json(session('error'))) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal!',
+                        text: @json(session('error')),
+                        width: 460,
+                        padding: '2rem',
+                        confirmButtonColor: '#EF4444'
+                    });
+                }
+            });
+        </script>
     </body>
 </html>
